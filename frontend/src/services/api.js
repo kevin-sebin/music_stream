@@ -325,26 +325,42 @@ export async function searchSongsAPI(query) {
     return INITIAL_SONGS.slice(0, 6);
   }
   const q = query.toLowerCase().trim();
+  const controller = new AbortController();
+  const timeoutId = setTimeout(() => controller.abort(), 30000);
   try {
-    const controller = new AbortController();
-    const timeoutId = setTimeout(() => controller.abort(), 2000);
-    const response = await fetch(`${API_BASE_URL}/songs/search?q=${encodeURIComponent(q)}`, { signal: controller.signal });
-    clearTimeout(timeoutId);
-    if (response.ok) {
-      const data = await response.json();
-      if (Array.isArray(data) && data.length > 0) {
-        return data.map((item, idx) => normalizeSong(item, idx));
+    let response;
+    try {
+      response = await fetch(`${API_BASE_URL}/songs/search?q=${encodeURIComponent(q)}`, { signal: controller.signal });
+    } catch (err) {
+      if (err.name === 'AbortError') {
+        throw new Error('Song search timed out. Please try again.');
       }
+      if (err instanceof TypeError) {
+        // Keep local search available when the backend cannot be reached.
+        return INITIAL_SONGS.filter(s =>
+          s.name.toLowerCase().includes(q) ||
+          s.artist.toLowerCase().includes(q)
+        );
+      }
+      throw err;
     }
-  } catch (err) {
-    // Network or server offline
-  }
 
-  // Graceful client-side fallback
-  return INITIAL_SONGS.filter(s =>
-    s.name.toLowerCase().includes(q) ||
-    s.artist.toLowerCase().includes(q)
-  );
+    if (!response.ok) {
+      throw new Error(`Song search failed (${response.status}).`);
+    }
+    const data = await response.json();
+    if (!Array.isArray(data)) {
+      throw new Error('Song search returned an invalid response.');
+    }
+    return data.map((item, idx) => normalizeSong(item, idx));
+  } catch (err) {
+    if (err.name === 'AbortError') {
+      throw new Error('Song search timed out. Please try again.');
+    }
+    throw err;
+  } finally {
+    clearTimeout(timeoutId);
+  }
 }
 
 export async function createPlaylistAPI(playlistData) {

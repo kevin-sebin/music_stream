@@ -1,0 +1,3 @@
+ALTER TABLE users
+    MODIFY COLUMN google_id VARCHAR(255) NULL,
+    ADD COLUMN password_hash VARCHAR(255) NULL;

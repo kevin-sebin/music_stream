@@ -1,10 +1,10 @@
 import os
-from urllib.parse import quote, urlparse
+from urllib.parse import quote
 from fastapi import HTTPException, Request
 from fastapi.responses import RedirectResponse
 from sqlalchemy.orm import Session
 from backend.core.oauth import oauth
-from backend.core.config import GOOGLE_REDIRECT_URI
+from backend.core.config import GOOGLE_OAUTH_ENABLED, GOOGLE_REDIRECT_URI
 from backend.models.users import users
 from backend.services.jwt_service import create_access_token
 
@@ -12,34 +12,28 @@ from backend.services.jwt_service import create_access_token
 DEFAULT_FRONTEND_URL = os.getenv("FRONTEND_URL", "http://localhost:5173").rstrip("/")
 
 
-def _extract_safe_frontend_origin(candidate: str | None) -> str | None:
-    if not candidate:
-        return None
-    parsed = urlparse(candidate)
-    if parsed.scheme in ("http", "https") and parsed.hostname in ("localhost", "127.0.0.1"):
-        if parsed.port != 8000:
-            return f"{parsed.scheme}://{parsed.netloc}"
-    return None
+def _configured_google_redirect_uri() -> str:
+    if not GOOGLE_OAUTH_ENABLED or not GOOGLE_REDIRECT_URI:
+        raise HTTPException(
+            status_code=503,
+            detail="Google sign-in is not configured.",
+        )
+    return GOOGLE_REDIRECT_URI
 
 
 async def google_login(request: Request):
-    frontend_origin = (
-        _extract_safe_frontend_origin(request.query_params.get("next"))
-        or _extract_safe_frontend_origin(request.headers.get("referer"))
-    )
-    if not frontend_origin and "text/html" in request.headers.get("accept", ""):
-        frontend_origin = DEFAULT_FRONTEND_URL
-
-    if frontend_origin:
-        request.session["frontend_redirect"] = frontend_origin
+    redirect_uri = _configured_google_redirect_uri()
+    if "text/html" in request.headers.get("accept", ""):
+        request.session["frontend_redirect"] = DEFAULT_FRONTEND_URL
 
     return await oauth.google.authorize_redirect(
         request,
-        GOOGLE_REDIRECT_URI
+        redirect_uri
     )
 
 
 async def google_callback(request: Request, db: Session):
+    _configured_google_redirect_uri()
     frontend_redirect = request.session.pop("frontend_redirect", None)
     if not frontend_redirect and "text/html" in request.headers.get("accept", "") and request.query_params.get("format") != "json":
         frontend_redirect = DEFAULT_FRONTEND_URL

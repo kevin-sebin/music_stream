@@ -78,6 +78,7 @@ function AuthenticatedMusicApp({ user, onLogout }) {
   const [searchQuery, setSearchQuery] = useState('night');
   const [searchResults, setSearchResults] = useState(INITIAL_SONGS.slice(0, 6));
   const [isSearching, setIsSearching] = useState(false);
+  const [searchError, setSearchError] = useState('');
 
   // Playback state
   const [currentSong, setCurrentSong] = useState(INITIAL_SONGS[0]); // "Night Drive"
@@ -131,10 +132,14 @@ function AuthenticatedMusicApp({ user, onLogout }) {
   // Search songs only when explicitly submitted (e.g. Enter pressed)
   const executeSearch = async (query) => {
     setSearchQuery(query);
+    setSearchError('');
     setIsSearching(true);
     try {
       const results = await searchSongsAPI(query);
       setSearchResults(results);
+    } catch (err) {
+      setSearchResults([]);
+      setSearchError(err.message || 'Song search failed. Please try again.');
     } finally {
       setIsSearching(false);
     }
@@ -435,6 +440,7 @@ function AuthenticatedMusicApp({ user, onLogout }) {
               onSearchSubmit={executeSearch}
               songs={searchResults}
               isSearching={isSearching}
+              searchError={searchError}
               onSelectSong={(song) => {
                 handlePlaySong(song);
                 // On mobile, also expand player

@@ -1,9 +1,12 @@
+import logging
 from typing import Optional
 
 import yt_dlp
 from sqlalchemy.orm import Session
 
 from backend.models import songs
+
+logger = logging.getLogger(__name__)
 
 
 def search_songs(query: Optional[str], limit: int, db: Session):
@@ -16,7 +19,11 @@ def search_songs(query: Optional[str], limit: int, db: Session):
         "no_warnings": True,
         "extract_flat": True,
         "skip_download": True,
+        "socket_timeout": 10,
+        "retries": 1,
+        "extractor_retries": 1,
     }
+    logger.info("Starting YouTube song search")
     search_query = f"ytsearch{limit}:{search_term}"
     with yt_dlp.YoutubeDL(ydl_opts) as ydl:
         info = ydl.extract_info(search_query, download=False)

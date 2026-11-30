@@ -106,13 +106,13 @@ def get_playlist_songs(pid: int, db: Session, user_id: int):
     playlist = db.query(playlists).filter(playlists._pid == pid, playlists.user_id == user_id).first()
     if playlist is None:
         raise HTTPException(status_code=404, detail="playlist does not exist")
-    song_links = db.query(playlist_songs).filter(playlist_songs._pid == pid).all()
-    song_ids = [link._sid for link in song_links]
-    if not song_ids:
-        return []
-    songs_in_db = db.query(songs).filter(songs._sid.in_(song_ids)).all()
-    songs_by_id = {song._sid: song for song in songs_in_db}
-    return [songs_by_id[sid] for sid in song_ids if sid in songs_by_id]
+    return (
+        db.query(songs)
+        .join(playlist_songs, playlist_songs._sid == songs._sid)
+        .filter(playlist_songs._pid == pid)
+        .order_by(playlist_songs._sid)
+        .all()
+    )
 
 
 def add_song_to_playlist(pid: int, request: addToPlaylistStruct, db: Session, user_id: int):

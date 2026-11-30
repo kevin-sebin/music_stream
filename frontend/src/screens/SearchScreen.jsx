@@ -7,6 +7,7 @@ export default function SearchScreen({
   onSearchSubmit,
   songs = [],
   isSearching = false,
+  searchError = '',
   onSelectSong,
   currentSongId,
   isPlaying
@@ -108,7 +109,7 @@ export default function SearchScreen({
       <div className="space-y-1 sm:space-y-1.5 max-w-4xl">
         {songs.length === 0 && !isSearching ? (
           <div className="py-16 text-center text-neutral-500 text-sm">
-            No songs found matching "{activeQuery}". Try pressing Enter after typing your search.
+            {searchError || `No songs found matching "${activeQuery}". Try pressing Enter after typing your search.`}
           </div>
         ) : (
           songs.map((song, idx) => {
